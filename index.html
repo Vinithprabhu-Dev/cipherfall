@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CIPHERFALL // break the cascade</title>
+<meta name="description" content="A terminal puzzle game that teaches real ciphers and hashing while data rains down. Nine levels, from Caesar to proof of work.">
+<meta name="theme-color" content="#03060a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2303060a'/%3E%3Cpath d='M8 10h4m4 0h8M8 16h8m4 0h4M8 22h12' stroke='%2339ff88' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#03060a;--g:#39ff88;--c:#46d9ff;--a:#ffc857;--r:#ff5d73;--dim:#4d6b5c;--fg:#c9f5dc}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;overflow:hidden}
+canvas#rain{position:fixed;inset:0;width:100%;height:100%;display:block}
+.vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(3,6,10,0) 0%,rgba(3,6,10,.6) 90%),repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+.wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.term{width:min(860px,100%);height:min(720px,100%);display:flex;flex-direction:column;background:rgba(4,10,12,.66);border:1px solid rgba(57,255,136,.28);border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 30px 80px rgba(0,0,0,.7),0 0 60px rgba(57,255,136,.08);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(57,255,136,.18);font-size:12px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.dots{display:flex;gap:6px}.dots i{width:10px;height:10px;border-radius:50%;background:#1b2a24}.dots i:nth-child(1){background:#ff5d73}.dots i:nth-child(2){background:#ffc857}.dots i:nth-child(3){background:#39ff88}
+.title{flex:1;text-align:center;color:var(--g);text-shadow:0 0 10px rgba(57,255,136,.6);font-weight:700}
+.lvl{white-space:nowrap}
+.prog{height:3px;background:rgba(57,255,136,.1)}.prog b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--g),var(--c));box-shadow:0 0 12px var(--g);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+#out{flex:1;overflow-y:auto;padding:14px 16px 6px;font-size:14px;line-height:1.55;scroll-behavior:smooth;overscroll-behavior:contain}
+#out::-webkit-scrollbar{width:6px}#out::-webkit-scrollbar-thumb{background:rgba(57,255,136,.25);border-radius:3px}
+.ln{white-space:pre-wrap;word-break:break-word;margin:0 0 2px}
+.dim{color:var(--dim)}.g{color:var(--g)}.c{color:var(--c)}.a{color:var(--a)}.r{color:var(--r)}.w{color:#fff}
+.box{margin:8px 0;padding:10px 12px;border:1px dashed rgba(70,217,255,.4);border-radius:8px;background:rgba(70,217,255,.05);color:#fff;font-size:15px;letter-spacing:.04em;white-space:pre-wrap;word-break:break-all;text-shadow:0 0 8px rgba(70,217,255,.4)}
+.hd{margin:12px 0 4px;color:var(--g);font-weight:700;letter-spacing:.08em}
+.quick{display:flex;gap:8px;flex-wrap:wrap;padding:6px 14px 0}
+.quick button{font:inherit;font-size:12px;color:var(--c);background:rgba(70,217,255,.07);border:1px solid rgba(70,217,255,.3);border-radius:999px;padding:6px 12px;cursor:pointer;letter-spacing:.06em}
+.quick button:active{background:rgba(70,217,255,.25)}
+form{display:flex;align-items:center;gap:8px;padding:10px 14px 14px}
+.ps{color:var(--g);font-weight:700;text-shadow:0 0 8px var(--g)}
+#in{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#fff;font:inherit;font-size:16px;caret-color:var(--g)}
+.go{font:inherit;font-size:12px;letter-spacing:.1em;color:#03060a;background:var(--g);border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}
+.flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,rgba(57,255,136,.35),transparent 70%);opacity:0}
+.flash.on{animation:fl .8s ease-out}.flash.bad{background:radial-gradient(circle,rgba(255,93,115,.3),transparent 70%)}
+@keyframes fl{0%{opacity:1}100%{opacity:0}}
+.shake{animation:sh .35s}@keyframes sh{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@media(max-width:560px){#out{font-size:13px}.wrap{padding:0}.term{border-radius:0;height:100%;border-left:0;border-right:0}.title{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.prog b{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas><div class="vig"></div><div class="flash" id="fl"></div>
+<div class="wrap"><div class="term" id="term">
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div><div class="title">CIPHERFALL</div><div class="lvl" id="lvl">LVL 0/9</div></div>
+  <div class="prog"><b id="pb"></b></div>
+  <div id="out" aria-live="polite"></div>
+  <div class="quick" id="quick"></div>
+  <form id="f" autocomplete="off"><span class="ps">&gt;</span><input id="in" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" aria-label="terminal input" placeholder="type help"><button class="go" type="submit">ENTER</button></form>
+</div></div>
+<script>
+"use strict";
+/* ---------- crypto primitives (all implemented here, so you can read them) ---------- */
+function sha256(str){
+  const K=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  const b=[];const u=unescape(encodeURIComponent(str));for(let i=0;i<u.length;i++)b.push(u.charCodeAt(i));
+  const l=b.length*8;b.push(0x80);while(b.length%64!==56)b.push(0);
+  const hi=Math.floor(l/4294967296),lo=l>>>0;
+  for(let s=24;s>=0;s-=8)b.push((hi>>>s)&255);for(let s=24;s>=0;s-=8)b.push((lo>>>s)&255);
+  let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+  const w=new Uint32Array(64);const rr=(x,n)=>(x>>>n)|(x<<(32-n));
+  for(let o=0;o<b.length;o+=64){
+    for(let i=0;i<16;i++)w[i]=(b[o+i*4]<<24)|(b[o+i*4+1]<<16)|(b[o+i*4+2]<<8)|b[o+i*4+3];
+    for(let i=16;i<64;i++){const s0=rr(w[i-15],7)^rr(w[i-15],18)^(w[i-15]>>>3),s1=rr(w[i-2],17)^rr(w[i-2],19)^(w[i-2]>>>10);w[i]=(w[i-16]+s0+w[i-7]+s1)|0}
+    let a=h0,bb=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+    for(let i=0;i<64;i++){const S1=rr(e,6)^rr(e,11)^rr(e,25),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[i]+w[i])|0,S0=rr(a,2)^rr(a,13)^rr(a,22),mj=(a&bb)^(a&c)^(bb&c),t2=(S0+mj)|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=bb;bb=a;a=(t1+t2)|0}
+    h0=(h0+a)|0;h1=(h1+bb)|0;h2=(h2+c)|0;h3=(h3+d)|0;h4=(h4+e)|0;h5=(h5+f)|0;h6=(h6+g)|0;h7=(h7+h)|0;
+  }
+  return [h0,h1,h2,h3,h4,h5,h6,h7].map(x=>(x>>>0).toString(16).padStart(8,"0")).join("");
+}
+const A="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const shift=(s,k)=>s.replace(/[a-z]/gi,ch=>{const up=ch<="Z",b=up?65:97;return String.fromCharCode((ch.charCodeAt(0)-b+((k%26)+26))%26+b)});
+const atbash=s=>s.replace(/[a-z]/gi,ch=>{const up=ch<="Z",b=up?65:97;return String.fromCharCode(b+25-(ch.charCodeAt(0)-b))});
+const vig=(s,key,dir)=>{let j=0;key=key.toUpperCase().replace(/[^A-Z]/g,"");if(!key)return s;return s.replace(/[a-z]/gi,ch=>{const up=ch<="Z",b=up?65:97,k=key.charCodeAt(j++%key.length)-65;return String.fromCharCode((ch.charCodeAt(0)-b+dir*k+26)%26+b)})};
+function railPattern(n,len){const p=[];let r=0,d=1;for(let i=0;i<len;i++){p.push(r);if(n>1){if(r===0)d=1;else if(r===n-1)d=-1;r+=d}}return p}
+function railEnc(s,n){const p=railPattern(n,s.length),rows=Array.from({length:n},()=>"");for(let i=0;i<s.length;i++)rows[p[i]]+=s[i];return rows.join("")}
+function railDec(s,n){const p=railPattern(n,s.length),idx=[];for(let r=0;r<n;r++)for(let i=0;i<s.length;i++)if(p[i]===r)idx.push(i);const o=new Array(s.length);idx.forEach((pos,i)=>o[pos]=s[i]);return o.join("")}
+const toHex=s=>[...s].map(c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join("");
+const fromHex=h=>{h=h.replace(/[^0-9a-f]/gi,"");if(h.length%2)throw new Error("odd number of hex digits");let o="";for(let i=0;i<h.length;i+=2)o+=String.fromCharCode(parseInt(h.substr(i,2),16));return o};
+const xorStr=(s,k)=>[...s].map(c=>String.fromCharCode(c.charCodeAt(0)^k)).join("");
+const printable=s=>[...s].map(c=>{const n=c.charCodeAt(0);return n>=32&&n<127?c:"\u00b7"}).join("");
+
+/* ---------- levels ---------- */
+function mineNonce(){for(let n=0;;n++)if(sha256("cipherfall:"+n).startsWith("000"))return String(n)}
+const CAND=["sunrise","harbor","phantom","lattice","granite","zenith"];
+const SECRET="lattice";
+const LEVELS=[
+ {name:"CAESAR",kind:"Substitution",answer:"LANTERN",
+  text:()=>shift("THE KEY IS LANTERN",-7),
+  story:"Julius Caesar shifted every letter a fixed number of places. Only 25 shifts exist, so you can simply try them all.",
+  how:"Use  brute  to print all 25 shifts, or  shift N  to try one. Read the message, then type the keyword.",
+  hint:"Look for the line that reads like English. The keyword is the last word of the message."},
+ {name:"ATBASH",kind:"Substitution",answer:"MIRROR",
+  text:()=>atbash("THE DOOR WORD IS MIRROR"),
+  story:"Atbash flips the alphabet: A becomes Z, B becomes Y. It has no key at all, and applying it twice gets you back.",
+  how:"Run  atbash  on the intercepted text.",
+  hint:"The alphabet is reversed. Atbash undoes itself, so just run it."},
+ {name:"BASE64",kind:"Encoding",answer:"SIGNAL",
+  text:()=>btoa("THE WORD IS SIGNAL"),
+  story:"Base64 is not encryption. It packs bytes into 64 printable characters so they survive email and URLs. Anyone can reverse it.",
+  how:"Run  unb64  to decode.",
+  hint:"Ends in = signs? That is base64 padding. Run unb64."},
+ {name:"HEXDUMP",kind:"Encoding",answer:"CASCADE",
+  text:()=>toHex("THE WORD IS CASCADE"),
+  story:"Hexadecimal writes each byte as two digits, 00 to ff. Hex dumps are how analysts read raw memory and network packets.",
+  how:"Run  unhex  to turn the bytes back into text.",
+  hint:"Every pair of hex digits is one ASCII letter. 54 is T. Run unhex."},
+ {name:"VIGENERE",kind:"Polyalphabetic",answer:"EMBER",
+  text:()=>vig("THE WORD IS EMBER","RAVEN",1),
+  story:"Vigenere uses a keyword to shift each letter by a different amount. It beat frequency analysis for 300 years and was called le chiffre indechiffrable.",
+  how:"Run  vig KEY  to decrypt. The key is a word. Clue: it is a black bird of five letters, and it appears in a famous poem.",
+  hint:"The key is RAVEN. Run:  vig RAVEN"},
+ {name:"RAIL FENCE",kind:"Transposition",answer:"QUARTZ",
+  text:()=>railEnc("THE WORD IS QUARTZ",3),
+  story:"A transposition cipher keeps the letters and scrambles their order. The rail fence writes text in a zigzag across rails, then reads each rail in turn.",
+  how:"Run  rail N  where N is the number of rails. The cipher uses a small number, so try 2, 3 and 4.",
+  hint:"The number of rails is 3. Run:  rail 3"},
+ {name:"XOR",kind:"Stream",answer:"VORTEX",
+  text:()=>toHex(xorStr("THE WORD IS VORTEX",42)),
+  story:"XOR flips bits using a key. XOR the result with the same key again and the original returns. Real stream ciphers use this with a very long key. This one reuses a single byte, which is weak.",
+  how:"Run  xor N  with N from 0 to 255 (decimal). The text is hex. Clue: the key is the answer to life, the universe and everything.",
+  hint:"The key is 42. Run:  xor 42"},
+ {name:"HASH",kind:"One-way function",answer:SECRET.toUpperCase(),
+  text:()=>"TARGET SHA-256 STARTS WITH\n"+sha256(SECRET).slice(0,24)+"\n\nCANDIDATES: "+CAND.join("  "),
+  story:"A hash turns any input into a fixed fingerprint and cannot be run backwards. Systems store hashes of passwords, so attackers guess words and compare fingerprints. That is a dictionary attack.",
+  how:"Run  sha256 WORD  for each candidate. The one whose hash starts with the target is the password. Type that word.",
+  hint:"Hash all six candidates. Only one fingerprint matches the first digits. Try each with  sha256 word"},
+ {name:"PROOF OF WORK",kind:"Hash mining",answer:null,
+  text:()=>"FIND A NUMBER n SO THAT\nsha256(\"cipherfall:\" + n)\nSTARTS WITH 000",
+  story:"Bitcoin mining is this puzzle at huge scale. No shortcut exists: you must try numbers until a hash happens to begin with zeros. Each extra zero makes it 16 times harder.",
+  how:"Run  mine  to search from n = 0. Submit the winning number as your answer. Check any n yourself with  sha256 cipherfall:123",
+  hint:"Type  mine  and wait a moment. Then type the number it finds."}
+];
+LEVELS[8].answer=mineNonce();
+
+/* ---------- terminal ---------- */
+const out=document.getElementById("out"),inp=document.getElementById("in"),f=document.getElementById("f");
+const lvlEl=document.getElementById("lvl"),pb=document.getElementById("pb"),term=document.getElementById("term"),fl=document.getElementById("fl"),quick=document.getElementById("quick");
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let S={lv:0,hints:0,wrong:0,t0:Date.now(),done:false};
+try{const s=JSON.parse(localStorage.getItem("cipherfall")||"null");if(s&&typeof s.lv==="number"&&s.lv>=0&&s.lv<=9)S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem("cipherfall",JSON.stringify(S))}catch(e){}};
+const hist=[];let hp=0;
+function esc(s){return s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]))}
+function line(t,cls){const d=document.createElement("div");d.className="ln"+(cls?" "+cls:"");d.textContent=t;out.appendChild(d);out.scrollTop=out.scrollHeight;return d}
+function html(h,cls){const d=document.createElement("div");d.className=cls||"ln";d.innerHTML=h;out.appendChild(d);out.scrollTop=out.scrollHeight;return d}
+function box(t){const d=document.createElement("div");d.className="box";out.appendChild(d);out.scrollTop=out.scrollHeight;if(reduce){d.textContent=t;return d}
+  const gl="01<>/\\|#$%&*+=ABCDEF",len=t.length;let n=0;const tick=()=>{let s="";for(let i=0;i<len;i++)s+=i<n||t[i]===" "||t[i]==="\n"?t[i]:gl[Math.random()*gl.length|0];d.textContent=s;if(n<len){n+=Math.max(2,len/22|0);requestAnimationFrame(tick)}else d.textContent=t};tick();return d}
+function result(t){const d=document.createElement("div");d.className="box";d.style.borderColor="rgba(57,255,136,.5)";d.style.background="rgba(57,255,136,.06)";d.textContent=t;out.appendChild(d);out.scrollTop=out.scrollHeight}
+function flash(bad){fl.className="flash"+(bad?" bad":"");void fl.offsetWidth;fl.classList.add("on");if(bad&&!reduce){term.classList.remove("shake");void term.offsetWidth;term.classList.add("shake")}}
+function setHud(){lvlEl.textContent=S.done?"BREACHED":"LVL "+(S.lv+1)+"/9";pb.style.width=(S.done?100:S.lv/9*100)+"%";rain.level=S.done?9:S.lv}
+function setQuick(){quick.innerHTML="";(S.done?["status","reset"]:["hint","help","status"]).forEach(c=>{const b=document.createElement("button");b.type="button";b.textContent=c;b.onclick=()=>{inp.value=c;run(c)};quick.appendChild(b)})}
+
+function banner(){
+  if(innerWidth<700){const d=html('CIPHERFALL',"ln");d.style.cssText="font-size:30px;font-weight:800;letter-spacing:.12em;color:#39ff88;text-shadow:0 0 18px rgba(57,255,136,.7);margin:4px 0 2px";return}
+  html('<span class="g">   ____ ___ ____  _   _ _____ ____  _____ _    _     _\n  / ___|_ _|  _ \\| | | | ____|  _ \\|  ___/ \\  | |   | |\n | |    | || |_) | |_| |  _| | |_) | |_ / _ \\ | |   | |\n | |___ | ||  __/|  _  | |___|  _ <|  _/ ___ \\| |___| |___\n  \\____|___|_|   |_| |_|_____|_| \\_\\_|/_/   \\_\\_____|_____|</span>',"ln");
+  const b=out.lastChild;b.style.fontSize="12px";b.style.lineHeight="1.15";b.style.whiteSpace="pre";b.style.overflow="hidden";
+}
+function intro(){
+  banner();
+  line("");line("The cascade is falling. Every packet on this wire is wrapped in a cipher.","w");
+  line("Nine locks stand between you and the core. Each one is a real technique","dim");
+  line("that people used (or still use) to hide information.","dim");
+  line("");line("Decode the message on each level, then type the keyword to pass.","c");
+  line("Type  help  at any time. Progress saves in your browser.","dim");
+}
+function showLevel(){
+  const L=LEVELS[S.lv];
+  html('<span class="hd">LEVEL '+(S.lv+1)+" // "+esc(L.name)+' <span class="dim">['+esc(L.kind)+']</span></span>');
+  line(L.story,"dim");line("");line(L.how,"a");line("INTERCEPTED:","dim");box(L.text());
+  setHud();setQuick();
+}
+function win(){
+  S.done=true;save();setHud();setQuick();flash(false);rain.burst();
+  const secs=Math.round((Date.now()-S.t0)/1000),m=Math.floor(secs/60),s=secs%60;
+  const rank=S.hints===0&&S.wrong<4?"GHOST":S.hints<4?"OPERATOR":"APPRENTICE";
+  line("");html('<span class="hd">ALL NINE LOCKS BROKEN</span>');
+  line("The core is open. The cascade turns gold.","w");line("");
+  result("RANK: "+rank+"\nTIME: "+m+"m "+s+"s\nHINTS: "+S.hints+"   WRONG GUESSES: "+S.wrong);
+  line("What you learned:","dim");
+  line("  Substitution: Caesar, Atbash, Vigenere   (weak to frequency analysis)\n  Transposition: Rail Fence                (same letters, new order)\n  Encoding is not encryption: Base64, hex  (no secret at all)\n  XOR: the basis of stream ciphers         (never reuse a short key)\n  Hashing: one-way fingerprints            (guessable if the input is weak)\n  Proof of work: cost you can verify       (how mining and rate limits work)","c");
+  line("");line("Type  reset  to play again.","dim");
+}
+function pass(){
+  flash(false);rain.burst();S.lv++;save();
+  line("ACCESS GRANTED","g");
+  if(S.lv>=9){setTimeout(win,500)}else{line("");setTimeout(showLevel,350)}
+}
+function help(){
+  html('<span class="hd">COMMANDS</span>');
+  line("hint            a nudge for this level (costs rank)\nstatus          where you are\nlevel           reprint the current puzzle\nclear           clear the screen\nreset           start over","a");
+  html('<span class="hd">WORKBENCH</span>');
+  line("shift N   brute   atbash   unb64   unhex   vig KEY   rail N\nxor N   sha256 TEXT   mine","c");
+  line("They work on the intercepted text. Anything else you type is treated as your answer.","dim");
+}
+let mining=false;
+function mine(){
+  if(mining)return;mining=true;let n=0;const t0=performance.now();
+  const d=line("mining... n = 0","a");
+  (function step(){
+    const end=performance.now()+12;
+    while(performance.now()<end){const h=sha256("cipherfall:"+n);if(h.startsWith("000")){
+      d.textContent="found  n = "+n+"   in "+(n+1)+" hashes, "+Math.round(performance.now()-t0)+" ms";d.className="ln g";
+      line("sha256(\"cipherfall:"+n+"\") = "+h,"dim");
+      if(S.lv===8)line("That is your answer. Type the number.","c");mining=false;return}n++}
+    d.textContent="mining... n = "+n+"  ("+sha256("cipherfall:"+n).slice(0,12)+"...)";out.scrollTop=out.scrollHeight;requestAnimationFrame(step)})();
+}
+function norm(s){return s.toUpperCase().replace(/[^A-Z0-9]/g,"")}
+function run(raw){
+  const cmd=raw.trim();if(!cmd)return;
+  if(hist[hist.length-1]!==cmd)hist.push(cmd);hp=hist.length;
+  html('<span class="ps">&gt;</span> '+esc(cmd));inp.value="";
+  const [c0,...rest]=cmd.split(/\s+/),c=c0.toLowerCase(),arg=rest.join(" ");
+  const L=LEVELS[Math.min(S.lv,8)];
+  const need=()=>{if(S.done){line("The game is over. Type  reset  to play again.","dim");return false}return true};
+  try{
+  switch(c){
+    case "help":case "?":return help();
+    case "clear":case "cls":out.innerHTML="";return;
+    case "level":case "puzzle":if(!need())return;out.innerHTML="";return showLevel();
+    case "status":line("Level "+Math.min(S.lv+1,9)+" of 9   hints used: "+S.hints+"   wrong guesses: "+S.wrong+(S.done?"   BREACHED":""),"c");return;
+    case "reset":S={lv:0,hints:0,wrong:0,t0:Date.now(),done:false};save();out.innerHTML="";intro();showLevel();return;
+    case "hint":if(!need())return;S.hints++;save();line("HINT: "+L.hint,"a");return;
+    case "shift":{if(!need())return;const k=parseInt(arg,10);if(isNaN(k))return line("usage: shift 3","r");const r=shift(L.text(),-k);line("shift "+k+":","dim");result(r);return}
+    case "brute":{if(!need())return;const t=L.text();let s="";for(let k=1;k<=25;k++)s+=String(k).padStart(2," ")+"  "+shift(t,-k)+"\n";result(s.trimEnd());return}
+    case "rot13":case "atbash":{if(!need())return;result(c==="atbash"?atbash(L.text()):shift(L.text(),13));return}
+    case "unb64":case "b64":{if(!need())return;result(atob(L.text().trim()));return}
+    case "unhex":case "hex":{if(!need())return;result(printable(fromHex(L.text())));return}
+    case "vig":{if(!need())return;if(!/[a-z]/i.test(arg))return line("usage: vig KEY","r");const r=vig(L.text(),arg,-1);line("key "+arg.toUpperCase()+":","dim");result(r);return}
+    case "rail":{if(!need())return;const n=parseInt(arg,10);if(!(n>=2&&n<=8))return line("usage: rail 3   (2 to 8 rails)","r");const r=railDec(L.text(),n);line(n+" rails:","dim");result(r);return}
+    case "xor":{if(!need())return;const k=parseInt(arg,10);if(!(k>=0&&k<=255))return line("usage: xor 42   (0 to 255)","r");const r=xorStr(fromHex(L.text()),k);line("key "+k+":","dim");result(printable(r));return}
+    case "sha256":case "sha":{if(!arg)return line("usage: sha256 lattice","r");const h=sha256(arg);const tgt=sha256(SECRET);let p=0;while(p<64&&h[p]===tgt[p])p++;
+      html('<span class="dim">sha256("'+esc(arg)+'")</span>');html('<span class="'+(S.lv===7&&p>=8?"g":"c")+'">'+h+'</span>');
+      if(S.lv===7)line("matching leading digits with target: "+p,p>=8?"g":"dim");return}
+    case "mine":return mine();
+  }}catch(e){return line("error: "+e.message,"r")}
+  if(!need())return;
+  if(norm(cmd)===norm(L.answer)){pass()}
+  else{S.wrong++;save();flash(true);line("ACCESS DENIED. That is not the keyword.","r");if(S.wrong%3===0)line("Stuck? Type  hint.","dim")}
+}
+f.addEventListener("submit",e=>{e.preventDefault();run(inp.value)});
+inp.addEventListener("keydown",e=>{if(e.key==="ArrowUp"){if(hp>0){hp--;inp.value=hist[hp];e.preventDefault()}}else if(e.key==="ArrowDown"){if(hp<hist.length-1){hp++;inp.value=hist[hp]}else{hp=hist.length;inp.value=""}e.preventDefault()}});
+out.addEventListener("click",()=>{if(!getSelection().toString())inp.focus()});
+
+/* ---------- the cascade ---------- */
+const rain=(()=>{
+  const cv=document.getElementById("rain"),cx=cv.getContext("2d");
+  const GL="01234567890ABCDEF<>/\\|=+*#$%&{}[]ABCDEFabcdef";
+  let W,H,cols,drops,fs,dpr,last=0,level=0,boost=0;
+  const hues=[140,150,160,175,190,205,265,300,45,45];
+  function size(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);fs=W<560?14:16;cols=Math.ceil(W/fs);
+    drops=Array.from({length:cols},()=>({y:Math.random()*-H/fs,v:.35+Math.random()*.9,len:8+Math.random()*22|0}));cx.fillStyle="#03060a";cx.fillRect(0,0,W,H)}
+  addEventListener("resize",size);size();
+  const api={set level(v){level=v},get level(){return level},burst(){boost=1}};
+  function frame(t){
+    requestAnimationFrame(frame);if(document.hidden)return;
+    const dt=Math.min(50,t-last);if(dt<(reduce?60:28))return;last=t;
+    const hue=hues[Math.min(level,9)];boost*=.94;
+    cx.fillStyle="rgba(3,6,10,"+(.16-Math.min(.06,boost*.06))+")";cx.fillRect(0,0,W,H);
+    cx.font=fs+"px ui-monospace,Menlo,Consolas,monospace";
+    const speed=(1+level*.12+boost*2.2)*(reduce?.4:1),dens=.55+Math.min(.45,level*.06);
+    for(let i=0;i<cols;i++){
+      const d=drops[i];if(i%100/100>dens&&boost<.3)continue;
+      const x=i*fs,y=d.y*fs;
+      cx.fillStyle="hsla("+hue+",100%,"+(60+boost*20)+"%,"+(.55+boost*.4)+")";
+      cx.fillText(GL[Math.random()*GL.length|0],x,y);
+      cx.fillStyle="rgba(235,255,245,.9)";cx.fillText(GL[Math.random()*GL.length|0],x,y+fs*.0);
+      d.y+=d.v*speed*(dt/28);
+      if(d.y*fs>H+d.len*fs&&Math.random()>.975){d.y=-Math.random()*20;d.v=.35+Math.random()*.9}
+    }
+  }
+  requestAnimationFrame(frame);
+  return api;
+})();
+
+/* ---------- boot ---------- */
+if(S.done){intro();setHud();setQuick();line("");line("You already breached the core. Type  status  or  reset.","c")}
+else{intro();if(S.lv>0)line("\nWelcome back. Resuming at level "+(S.lv+1)+".","c");showLevel()}
+if(innerWidth>700)inp.focus();
+window.__cf={sha256,LEVELS,run,S:()=>S};
+</script>
+</body>
+</html>
